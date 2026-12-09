@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RouteLogic Velocity · Driver Journey: As-Is vs To-Be</title>
+<style>
+  :root {
+    --ink: #1d2433;
+    --muted: #535c6d;
+    --line: #d9dee7;
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --accent: #0b5cad;
+    --accent-bg: #eaf1fb;
+    --good: #17703d;
+    --good-bg: #eef8f2;
+    --bad: #b3261e;
+    --bad-ink: #8f1d17;
+    --bad-bg: #fdf0ef;
+    --warn: #7f4700;
+    --warn-bg: #f8ead2;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  ::selection { background: var(--accent); color: #fff; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 16px;
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.015em; }
+  p, li, dd { text-wrap: pretty; }
+  .page { max-width: 1320px; margin: 0 auto; padding: 40px 32px 48px; }
+
+  header h1 { font-size: 34px; line-height: 1.15; margin: 0 0 6px; }
+  .subtitle { margin: 0; font-size: 17px; color: var(--muted); }
+  .persona { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 24px; }
+  .persona div { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; font-size: 15px; }
+  .label { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; margin-bottom: 4px; }
+
+  .section-head { display: flex; align-items: center; gap: 12px; margin: 48px 0 4px; }
+  .section-head h2 { font-size: 26px; margin: 0; }
+  .pill { font-size: 13px; font-weight: 700; padding: 3px 12px; border-radius: 999px; }
+  .pill.asis { background: var(--bad-bg); color: var(--bad-ink); }
+  .pill.tobe { background: var(--good-bg); color: var(--good); }
+  .section-sub { color: var(--muted); font-size: 16px; margin: 0; }
+
+  .timeline {
+    position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px;
+    list-style: none; padding: 0; margin: 24px 0 0;
+  }
+  .timeline::before {
+    content: ""; position: absolute; top: 22px; left: 12.5%; right: 12.5%; height: 4px; border-radius: 2px;
+  }
+  .timeline.asis::before { background: #e3a7a2; }
+  .timeline.tobe::before { background: linear-gradient(90deg, var(--accent), var(--good)); }
+  .stage { display: flex; flex-direction: column; }
+  .dot {
+    width: 48px; height: 48px; margin: 0 auto 14px; border-radius: 50%;
+    color: #fff; font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums;
+    display: flex; align-items: center; justify-content: center;
+    border: 4px solid var(--bg); position: relative; z-index: 1;
+  }
+  .asis .dot { background: var(--bad); }
+  .tobe .dot { background: var(--accent); }
+  .tobe .stage:last-child .dot { background: var(--good); }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; flex: 1; }
+  .asis .card { border-color: #eccfcc; }
+  .tobe .card { border-color: #c9e3d3; }
+  .card h3 { font-size: 19px; margin: 0 0 2px; }
+  .tagline { font-size: 14px; color: var(--muted); margin: 0 0 14px; }
+
+  .quote { margin: 0 0 14px; font-size: 15px; font-style: italic; padding: 12px 14px; border-radius: 8px; background: var(--bad-bg); color: #6d1a14; }
+  .quote cite { display: block; font-style: normal; font-weight: 600; font-size: 12px; margin-top: 6px; color: var(--bad-ink); }
+  .target { margin: 0 0 14px; padding: 10px 14px; border-radius: 8px; background: var(--good-bg); color: var(--good); font-size: 16px; font-weight: 700; }
+  .target .label { color: var(--good); margin-bottom: 2px; }
+
+  ul.pains { list-style: none; padding: 0; margin: 4px 0 0; }
+  ul.pains li { font-size: 15px; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+  ul.pains li:first-child { padding-top: 4px; }
+  ul.pains li:last-child { border-bottom: 0; }
+  .sev { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; padding: 1px 7px; border-radius: 4px; margin-right: 6px; vertical-align: 1px; }
+  .sev.crit { background: var(--bad); color: #fff; }
+  .sev.high { background: #f6d3d0; color: var(--bad-ink); }
+  .sev.med { background: var(--warn-bg); color: var(--warn); }
+  .ref { display: inline-block; font-size: 12px; color: var(--accent); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  .workaround { margin-top: 14px; padding: 12px 14px; border: 1px dashed var(--bad); border-radius: 8px; font-size: 15px; }
+  .workaround .label { color: var(--bad-ink); }
+
+  dl { margin: 0; }
+  dt { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; margin-top: 12px; }
+  dt:first-child { margin-top: 0; }
+  dd { margin: 4px 0 0; font-size: 15px; }
+  .arrow { color: var(--accent); font-weight: 700; }
+  .replaces { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .replaces s { color: var(--bad-ink); }
+
+  .delta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 18px; }
+  .delta div { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 15px; text-align: center; font-variant-numeric: tabular-nums; }
+  .delta .from { color: var(--bad-ink); text-decoration: line-through; }
+  .delta .to { color: var(--good); font-weight: 700; }
+
+  .advantages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 20px; }
+  .adv { background: var(--card); border: 1px solid #c9e3d3; border-radius: var(--radius); padding: 16px 18px; font-size: 15px; }
+  .adv h3 { font-size: 17px; margin: 0 0 4px; color: var(--good); }
+  .adv p { margin: 0; }
+  .caveat { margin-top: 28px; font-size: 15px; color: var(--ink); background: #fff8e6; border: 1px solid #f0dca4; border-radius: 10px; padding: 14px 16px; }
+  footer { margin-top: 20px; font-size: 13px; color: var(--muted); }
+
+  @media (max-width: 960px) {
+    .timeline, .advantages, .persona, .delta { grid-template-columns: 1fr; }
+    .timeline::before { display: none; }
+    .dot { margin: 0 0 10px; }
+  }
+  @media print {
+    body { background: #fff; }
+    .page { padding: 12px; }
+    .tobe-section { break-before: page; }
+    @page { size: A4 landscape; margin: 10mm; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+
+  <header>
+    <h1>Driver journey: finish each stop in seconds</h1>
+    <p class="subtitle">RouteLogic Velocity · As-Is vs To-Be</p>
+    <div class="persona">
+      <div><span class="label">Persona</span>A delivery driver who uses Start Route and Mark Delivered dozens of times a day.</div>
+      <div><span class="label">Strategy</span>Reclaim operational simplicity by stripping away legacy noise; make the tool the fastest for everyday work.</div>
+      <div><span class="label">Value proposition</span>RouteLogic makes operational efficiency the top focus. We enable front-line co-workers with efficient tools which just work.</div>
+    </div>
+  </header>
+
+  <!-- ============ AS-IS ============ -->
+  <section aria-labelledby="asis-title">
+  <div class="section-head">
+    <h2 id="asis-title">As-Is journey</h2><span class="pill asis">Today</span>
+  </div>
+  <p class="section-sub">Where the app slows the driver down, and what they do instead.</p>
+
+  <ol class="timeline asis">
+
+    <li class="stage">
+      <div class="dot" aria-hidden="true">1</div>
+      <div class="card">
+        <h3>Start Shift</h3>
+        <p class="tagline">Find the route and get going</p>
+        <blockquote class="quote">“The ‘start route’ I use 30 times a day is now buried under features I’ve never touched.”<cite>Driver, 6 yrs · UXR-11</cite></blockquote>
+        <span class="label">Pain points</span>
+        <ul class="pains">
+          <li><span class="sev med">Med</span>Start Route is buried 2–3 levels deep; no configurable home screen. <span class="ref">BUG-2079</span></li>
+          <li><span class="sev high">High</span>Offline mode doesn’t cache stops, so rural routes show a blank list. <span class="ref">BUG-2050 · UXR-06</span></li>
+        </ul>
+        <div class="workaround"><span class="label">Workaround</span>Screenshots the route every morning; keeps a paper manifest “just in case.” <span class="ref">UXR-06 · UXR-12</span></div>
+      </div>
+    </li>
+
+    <li class="stage">
+      <div class="dot" aria-hidden="true">2</div>
+      <div class="card">
+        <h3>On the Road</h3>
+        <p class="tagline">Drive the route between stops</p>
+        <blockquote class="quote">“The app crashed mid-route and lost my remaining stops… Twenty minutes gone.”<cite>Elena, driver · UXR-03</cite></blockquote>
+        <span class="label">Pain points</span>
+        <ul class="pains">
+          <li><span class="sev crit">Critical</span>Reassignments take 8–15 min to arrive, with no push notification. <span class="ref">BUG-2044 · UXR-02</span></li>
+          <li><span class="sev crit">Critical</span>On Android 12/13, routes over ~40 stops crash and the route is lost. <span class="ref">BUG-2031</span></li>
+        </ul>
+        <div class="workaround"><span class="label">Workaround</span>Follows the dispatch WhatsApp group; calls the office to have stops read out. <span class="ref">UXR-02 · UXR-03</span></div>
+      </div>
+    </li>
+
+    <li class="stage">
+      <div class="dot" aria-hidden="true">3</div>
+      <div class="card">
+        <h3>At the Doorstep</h3>
+        <p class="tagline">Hand over and close the stop</p>
+        <blockquote class="quote">“I tap through three screens. In the rain, at a doorstep, with a package in one hand.”<cite>Diego, driver · UXR-01</cite></blockquote>
+        <span class="label">Pain points</span>
+        <ul class="pains">
+          <li><span class="sev high">High</span>Mark Delivered takes 3 taps across 3 screens; no single-tap option. <span class="ref">BUG-2055</span></li>
+          <li><span class="sev med">Med</span>“Report failed delivery” is hard to find, with no in-app help. <span class="ref">UXR-08 · BUG-2090</span></li>
+        </ul>
+        <div class="workaround"><span class="label">Workaround</span>Skips the app and texts the dispatcher that the stop is done. <span class="ref">UXR-01</span></div>
+      </div>
+    </li>
+
+    <li class="stage">
+      <div class="dot" aria-hidden="true">4</div>
+      <div class="card">
+        <h3>Confirm &amp; Move On</h3>
+        <p class="tagline">Proof of delivery and status sync</p>
+        <blockquote class="quote">“Drivers don’t know if it worked, so they retake three times.”<cite>Warehouse lead · UXR-07</cite></blockquote>
+        <span class="label">Pain points</span>
+        <ul class="pains">
+          <li><span class="sev high">High</span>~35% of photo uploads fail silently on weak signal; no retry, no confirmation. <span class="ref">BUG-2061</span></li>
+          <li><span class="sev med">Med</span>Status reaches the dispatcher 20–60 min late; delivered stops still show “in progress.” <span class="ref">BUG-2072 · UXR-09</span></li>
+        </ul>
+        <div class="workaround"><span class="label">Workaround</span>Retakes photos up to three times; the dispatcher reconciles texts by hand (inferred). <span class="ref">UXR-07 · UXR-09</span></div>
+      </div>
+    </li>
+
+  </ol>
+  </section>
+
+  <!-- ============ TO-BE ============ -->
+  <section class="tobe-section" aria-labelledby="tobe-title">
+  <div class="section-head">
+    <h2 id="tobe-title">To-Be journey</h2><span class="pill tobe">RouteLogic Velocity</span>
+  </div>
+  <p class="section-sub">The same four stages: core actions in one tap, and an app that just works.</p>
+
+  <ol class="timeline tobe">
+
+    <li class="stage">
+      <div class="dot" aria-hidden="true">1</div>
+      <div class="card">
+        <h3>Start Shift</h3>
+        <p class="tagline">1 tap: Start Route</p>
+        <p class="target"><span class="label">Target feeling</span>It’s right there.</p>
+        <dl>
+          <dt>User Action</dt>
+          <dd>Taps Start Route on the home screen <span class="arrow">→</span> route begins in one tap.</dd>
+          <dd>Opens a route cached on the device <span class="arrow">→</span> loads even with no signal.</dd>
+          <dt>Internal State</dt>
+          <dd>No menu hunting <span class="arrow">→</span> starts driving with confidence.</dd>
+          <dt>Pain Point Addressed</dt>
+          <dd>Buried Start Route and blank offline list <span class="arrow">→</span> route instantly available.</dd>
+        </dl>
+        <p class="replaces">Replaces: <s>menu hunting</s>, <s>morning screenshots</s></p>
+      </div>
+    </li>
+
+    <li class="stage">
+      <div class="dot" aria-hidden="true">2</div>
+      <div class="card">
+        <h3>On the Road</h3>
+        <p class="tagline">Live, trusted route</p>
+        <p class="target"><span class="label">Target feeling</span>The app has it.</p>
+        <dl>
+          <dt>User Action</dt>
+          <dd>Gets a push alert when the route is reassigned <span class="arrow">→</span> never drives a stale route.</dd>
+          <dd>Long routes saved locally <span class="arrow">→</span> a crash never loses stops.</dd>
+          <dt>Internal State</dt>
+          <dd>Trusts the app’s route <span class="arrow">→</span> no need for a paper backup.</dd>
+          <dt>Pain Point Addressed</dt>
+          <dd>Slow reassignments and lost routes <span class="arrow">→</span> instant, crash-safe route.</dd>
+        </dl>
+        <p class="replaces">Replaces: <s>WhatsApp group</s>, <s>paper manifest</s>, <s>calling the office</s></p>
+      </div>
+    </li>
+
+    <li class="stage">
+      <div class="dot" aria-hidden="true">3</div>
+      <div class="card">
+        <h3>At the Doorstep</h3>
+        <p class="tagline">1 tap: Mark Delivered</p>
+        <p class="target"><span class="label">Target feeling</span>Done.</p>
+        <dl>
+          <dt>User Action</dt>
+          <dd>Taps Mark Delivered once, one-handed <span class="arrow">→</span> stop closed in seconds.</dd>
+          <dd>Failed Delivery sits next to Delivered <span class="arrow">→</span> no searching through menus.</dd>
+          <dt>Internal State</dt>
+          <dd>Hands free, done fast <span class="arrow">→</span> no reason to text the dispatcher.</dd>
+          <dt>Pain Point Addressed</dt>
+          <dd>3 taps across 3 screens <span class="arrow">→</span> a single tap.</dd>
+        </dl>
+        <p class="replaces">Replaces: <s>texting the dispatcher</s></p>
+      </div>
+    </li>
+
+    <li class="stage">
+      <div class="dot" aria-hidden="true">4</div>
+      <div class="card">
+        <h3>Confirm &amp; Move On</h3>
+        <p class="tagline">Auto-sync to dispatch</p>
+        <p class="target"><span class="label">Target feeling</span>Next stop.</p>
+        <dl>
+          <dt>User Action</dt>
+          <dd>Sees an instant “Delivered ✓”; the photo queues and retries <span class="arrow">→</span> no retakes.</dd>
+          <dt>Internal State</dt>
+          <dd>Certain it worked <span class="arrow">→</span> attention moves to the next stop.</dd>
+          <dt>Pain Point Addressed</dt>
+          <dd>Silent photo failures and dashboard lag <span class="arrow">→</span> status syncs automatically.</dd>
+        </dl>
+        <p class="replaces">Replaces: <s>photo retakes</s>, <s>manual re-keying</s></p>
+      </div>
+    </li>
+
+  </ol>
+
+  <div class="delta">
+    <div><span class="label">Start Route</span><span class="from">2–3 levels deep</span> → <span class="to">home screen, 1 tap</span></div>
+    <div><span class="label">Route change reaches driver</span><span class="from">8–15 min</span> → <span class="to">instant push</span></div>
+    <div><span class="label">Mark Delivered</span><span class="from">3 taps, 3 screens</span> → <span class="to">1 tap</span></div>
+    <div><span class="label">Photo upload</span><span class="from">~35% silent failure</span> → <span class="to">queued, confirmed</span></div>
+  </div>
+  </section>
+
+  <section aria-labelledby="adv-title">
+  <div class="section-head"><h2 id="adv-title">3 advantages over the manual workaround</h2></div>
+  <div class="advantages">
+    <div class="adv"><h3>Faster than texting</h3><p>One tap beats typing a text <span class="arrow">→</span> saves the driver and the dispatcher time.</p></div>
+    <div class="adv"><h3>A complete record</h3><p>Timestamp, GPS and photo captured on every stop <span class="arrow">→</span> powers the admin reporting customers buy RouteLogic for (UXR-10).</p></div>
+    <div class="adv"><h3>One source of truth</h3><p>The app replaces WhatsApp and paper <span class="arrow">→</span> adoption recovers and the renewal case gets stronger.</p></div>
+  </div>
+
+  <p class="caveat">
+    <strong>Caveat:</strong> Stages 1 and 3 are mostly about simplifying the UI and can ship first. Stages 2 and 4, plus offline caching in stage 1, depend on reliability and sync fixes (BUG-2031, BUG-2044, BUG-2050, BUG-2061, BUG-2072). They need engineering work beyond removing the “legacy noise.” The workaround in stage 4 (dispatcher reconciling texts) is inferred, not directly reported.
+  </p>
+  </section>
+
+  <footer>Sources: RouteLogic UXR Notes &amp; Bugs; Product Health &amp; Insights Summary (01-product-thinking).</footer>
+</main>
+</body>
+</html>
